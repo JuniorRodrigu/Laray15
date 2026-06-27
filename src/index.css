@@ -95,8 +95,26 @@ body {
   .bg-white\/80 {
     background-color: rgba(17, 24, 39, 0.8) !important;
   }
+  .bg-white\/70 {
+    background-color: rgba(17, 24, 39, 0.7) !important;
+  }
+  .bg-white\/60 {
+    background-color: rgba(17, 24, 39, 0.6) !important;
+  }
+  .bg-white\/50 {
+    background-color: rgba(17, 24, 39, 0.5) !important;
+  }
   .bg-white\/40 {
     background-color: rgba(17, 24, 39, 0.4) !important;
+  }
+  .bg-white\/35 {
+    background-color: rgba(17, 24, 39, 0.35) !important;
+  }
+  .bg-white\/20 {
+    background-color: rgba(17, 24, 39, 0.2) !important;
+  }
+  .bg-white\/10 {
+    background-color: rgba(17, 24, 39, 0.1) !important;
   }
   .bg-[#FCFAF6] {
     background-color: #090D16 !important;

@@ -26,7 +26,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { Gift, Contribution, AppSettings, GuestConfirmation } from '../types';
-import { addGift, updateGift, deleteGift, updateAppSettings, updateContributionStatus, deleteConfirmation } from '../lib/firebase';
+import { addGift, updateGift, deleteGift, updateAppSettings, updateContributionStatus, deleteConfirmation, clearAllContributionsAndResetGifts, clearAllConfirmations, deleteContribution } from '../lib/firebase';
 
 interface AdminPanelProps {
   settings: AppSettings;
@@ -60,6 +60,8 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
   
   const [activeTab, setActiveTab] = useState<'gifts' | 'contributions' | 'confirmations' | 'settings'>('gifts');
   const [isSeeding, setIsSeeding] = useState(false);
+  const [isClearingContributions, setIsClearingContributions] = useState(false);
+  const [isClearingConfirmations, setIsClearingConfirmations] = useState(false);
 
   // Custom Confirmation Dialog States
   const [confirmModal, setConfirmModal] = useState<{
@@ -195,27 +197,9 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
     }
   };
   
-  // Helper to split date and time from birthdayDate string
-  const getInitialDateAndTime = (fullDateStr: string) => {
-    if (fullDateStr && fullDateStr.includes('T')) {
-      const parts = fullDateStr.split('T');
-      return {
-        date: parts[0],
-        time: parts[1].substring(0, 5)
-      };
-    }
-    return {
-      date: fullDateStr || '',
-      time: '19:30'
-    };
-  };
-
-  const initialDateTime = getInitialDateAndTime(settings.birthdayDate);
-
   // Settings form state
   const [settingsGirl, setSettingsGirl] = useState(settings.birthdayGirl);
-  const [settingsDateOnly, setSettingsDateOnly] = useState(initialDateTime.date);
-  const [settingsTimeOnly, setSettingsTimeOnly] = useState(initialDateTime.time);
+  const [settingsDate, setSettingsDate] = useState(settings.birthdayDate);
   const [settingsMessage, setSettingsMessage] = useState(settings.welcomeMessage);
   const [settingsLocation, setSettingsLocation] = useState(settings.location || '');
   const [settingsPixKey, setSettingsPixKey] = useState(settings.pixKey);
@@ -232,9 +216,7 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
   // Synchronize local settings state when the settings prop changes
   React.useEffect(() => {
     setSettingsGirl(settings.birthdayGirl);
-    const syncDateTime = getInitialDateAndTime(settings.birthdayDate);
-    setSettingsDateOnly(syncDateTime.date);
-    setSettingsTimeOnly(syncDateTime.time);
+    setSettingsDate(settings.birthdayDate);
     setSettingsMessage(settings.welcomeMessage);
     setSettingsLocation(settings.location || '');
     setSettingsPixKey(settings.pixKey);
@@ -543,6 +525,46 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
     );
   };
 
+  const handleClearContributions = async () => {
+    showConfirm(
+      "Zerar Presentes Recebidos?",
+      "Isso irá apagar permanentemente todas as confirmações de pagamento (testes) e redefinir as cotas de todos os presentes cadastrados de volta para 0. Tem certeza que deseja continuar?",
+      async () => {
+        setIsClearingContributions(true);
+        try {
+          await clearAllContributionsAndResetGifts();
+          await onRefresh();
+          showAlert("Sucesso!", "A lista de presentes recebidos foi zerada e as cotas dos presentes foram limpas.", "success");
+        } catch (err) {
+          console.error(err);
+          showAlert("Erro", "Ocorreu um erro ao zerar a lista de presentes recebidos.", "error");
+        } finally {
+          setIsClearingContributions(false);
+        }
+      }
+    );
+  };
+
+  const handleClearConfirmations = async () => {
+    showConfirm(
+      "Zerar Lista de Convidados?",
+      "Isso irá apagar permanentemente todas as presenças confirmadas no site. Tem certeza que deseja continuar?",
+      async () => {
+        setIsClearingConfirmations(true);
+        try {
+          await clearAllConfirmations();
+          await onRefresh();
+          showAlert("Sucesso!", "A lista de presença de convidados foi zerada com sucesso.", "success");
+        } catch (err) {
+          console.error(err);
+          showAlert("Erro", "Ocorreu um erro ao zerar a lista de presenças.", "error");
+        } finally {
+          setIsClearingConfirmations(false);
+        }
+      }
+    );
+  };
+
   const handleSaveGift = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -585,15 +607,31 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
     );
   };
 
+  const handleDeleteContribution = (id: string) => {
+    showConfirm(
+      "Apagar Presente Recebido?",
+      "Tem certeza que deseja apagar este registro de presente recebido? Isso irá redefinir as cotas correspondentes e excluir a confirmação permanentemente.",
+      async () => {
+        try {
+          await deleteContribution(id);
+          await onRefresh();
+          showAlert("Sucesso", "Registro de presente apagado com sucesso!", "success");
+        } catch (err) {
+          console.error("Error deleting contribution:", err);
+          showAlert("Erro", "Erro ao apagar o presente recebido.", "error");
+        }
+      }
+    );
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingSettings(true);
     setSettingsFeedback(null);
     try {
-      const combinedDateTime = `${settingsDateOnly}T${settingsTimeOnly || '19:30'}`;
       await updateAppSettings({
         birthdayGirl: settingsGirl,
-        birthdayDate: combinedDateTime,
+        birthdayDate: settingsDate,
         welcomeMessage: settingsMessage,
         pixKey: settingsPixKey,
         pixType: settingsPixType,
@@ -699,7 +737,7 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col z-50 animate-fade-in overflow-hidden" style={{ background: 'linear-gradient(135deg, #fce4ec 0%, #f3e5f5 50%, #e1f5fe 100%)' }}>
+    <div className="fixed inset-0 flex flex-col z-50 animate-fade-in overflow-hidden bg-gradient-to-br from-[#fce4ec] via-[#f3e5f5] to-[#e1f5fe] dark:from-[#0c0612] dark:via-[#090c15] dark:to-[#08111d]">
       {/* Admin Header */}
       <header className="glass-header px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 shrink-0 relative">
         <div className="flex items-center gap-3">
@@ -1060,6 +1098,16 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
                             Alterar Status
                           </button>
                         )}
+
+                        {/* Always show a delete/trash button to erase this contribution */}
+                        <button
+                          onClick={() => handleDeleteContribution(contrib.id)}
+                          className="p-2.5 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-950/40 text-red-500 hover:text-red-700 border border-red-200/50 rounded-xl transition-all cursor-pointer"
+                          title="Excluir confirmação de presente"
+                          id={`btn-delete-contrib-${contrib.id}`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
                       </div>
                     </div>
                   );
@@ -1223,29 +1271,16 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-gray-500 uppercase">Data da Festa</label>
-                    <input
-                      type="date"
-                      value={settingsDateOnly}
-                      onChange={(e) => setSettingsDateOnly(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl glass-input focus:outline-none text-sm font-sans"
-                      required
-                      id="setting-party-date"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-semibold text-gray-500 uppercase">Horário da Festa</label>
-                    <input
-                      type="time"
-                      value={settingsTimeOnly}
-                      onChange={(e) => setSettingsTimeOnly(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl glass-input focus:outline-none text-sm font-sans"
-                      required
-                      id="setting-party-time"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-gray-500 uppercase">Data da Festa / Aniversário</label>
+                  <input
+                    type="text"
+                    value={settingsDate}
+                    onChange={(e) => setSettingsDate(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl glass-input focus:outline-none text-sm font-sans"
+                    required
+                    id="setting-party-date"
+                  />
                 </div>
 
                 <div className="space-y-1">
@@ -1561,6 +1596,55 @@ export default function AdminPanel({ settings, gifts, contributions, confirmatio
               </button>
             </div>
           </form>
+        )}
+
+        {/* SETTINGS TAB EXTRA: DANGER ZONE CLEANUP */}
+        {activeTab === 'settings' && (
+          <div className="glass-panel rounded-3xl p-6 md:p-8 mt-6 space-y-6 border border-red-200/50 bg-red-500/5 dark:bg-red-500/5 shadow-sm animate-fade-in">
+            <div className="border-b border-red-200/40 pb-4">
+              <h3 className="text-base font-serif font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+                <AlertTriangle size={20} className="text-red-500" />
+                Zona de Limpeza e Reinicialização
+              </h3>
+              <p className="text-xs text-gray-400 mt-1">Utilize estes botões para limpar dados de teste antes de liberar o site oficialmente para os convidados.</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Reset Gifts Received */}
+              <div className="space-y-3 p-4 bg-white/40 dark:bg-slate-900/40 rounded-2xl border border-white/20">
+                <h4 className="text-sm font-bold text-gray-800">Limpar Presentes Recebidos</h4>
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  Apaga todos os registros de presentes recebidos ("Confirmação de Pagamentos") e redefinirá todas as cotas ocupadas de volta para zero (0). Ideal para iniciar as vendas do zero.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleClearContributions}
+                  disabled={isClearingContributions}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-red-100 dark:bg-red-950/40 hover:bg-red-200 text-red-700 dark:text-red-400 font-bold text-xs px-4 py-2.5 rounded-xl transition-all uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                  id="btn-clear-test-contributions"
+                >
+                  {isClearingContributions ? 'Limpando...' : 'Zerar Presentes Recebidos'}
+                </button>
+              </div>
+
+              {/* Reset Confirmations */}
+              <div className="space-y-3 p-4 bg-white/40 dark:bg-slate-900/40 rounded-2xl border border-white/20">
+                <h4 className="text-sm font-bold text-gray-800">Limpar Presenças Confirmadas</h4>
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  Apaga permanentemente todos os convidados e acompanhantes da lista de presenças ("Presenças Confirmadas"). Use apenas se as presenças atuais forem testes.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleClearConfirmations}
+                  disabled={isClearingConfirmations}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 bg-red-100 dark:bg-red-950/40 hover:bg-red-200 text-red-700 dark:text-red-400 font-bold text-xs px-4 py-2.5 rounded-xl transition-all uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                  id="btn-clear-test-confirmations"
+                >
+                  {isClearingConfirmations ? 'Limpando...' : 'Zerar Lista de Presença'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
 

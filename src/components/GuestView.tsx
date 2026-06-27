@@ -1009,6 +1009,22 @@ export default function GuestView({ settings, gifts, onOpenAdmin, onRefresh }: G
                     />
                   </div>
 
+                  {/* Phone field */}
+                  <div className="space-y-1">
+                    <label className={`block text-xs font-semibold ${activeTheme.textMuted} uppercase flex items-center gap-1`}>
+                      <Phone size={13} className={activeTheme.primaryClass} />
+                      Seu Telefone / WhatsApp (Opcional)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="Ex: (88) 99999-9999"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                      className={`w-full px-4 py-2.5 rounded-xl glass-input focus:outline-none text-sm font-sans ${activeTheme.inputBgClass}`}
+                      id="input-guest-phone"
+                    />
+                  </div>
+
                   {/* Message field */}
                   <div className="space-y-1">
                     <label className={`block text-xs font-semibold ${activeTheme.textMuted} uppercase flex items-center gap-1`}>

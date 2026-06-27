@@ -296,3 +296,59 @@ export async function deleteConfirmation(id: string): Promise<void> {
   const docRef = doc(db, 'confirmations', id);
   await deleteDoc(docRef);
 }
+
+export async function deleteContribution(id: string): Promise<void> {
+  const contribRef = doc(db, 'contributions', id);
+  const contribSnap = await getDoc(contribRef);
+  if (!contribSnap.exists()) return;
+
+  const contribution = contribSnap.data() as Contribution;
+  const status = contribution.status;
+
+  // Delete document
+  await deleteDoc(contribRef);
+
+  // Adjust quotas
+  const giftRef = doc(db, 'gifts', contribution.giftId);
+  const giftSnap = await getDoc(giftRef);
+  if (giftSnap.exists()) {
+    const gift = giftSnap.data() as Gift;
+    if (status === 'approved') {
+      await updateDoc(giftRef, {
+        takenQuotas: Math.max(0, (gift.takenQuotas || 0) - contribution.quotasCount)
+      });
+    } else if (status === 'pending') {
+      await updateDoc(giftRef, {
+        pendingQuotas: Math.max(0, (gift.pendingQuotas || 0) - contribution.quotasCount)
+      });
+    }
+  }
+}
+
+export async function clearAllContributionsAndResetGifts(): Promise<void> {
+  // Delete all contributions
+  const contribCol = collection(db, 'contributions');
+  const contribSnap = await getDocs(contribCol);
+  for (const docSnap of contribSnap.docs) {
+    await deleteDoc(doc(db, 'contributions', docSnap.id));
+  }
+
+  // Reset all gifts quotas
+  const giftsCol = collection(db, 'gifts');
+  const giftsSnap = await getDocs(giftsCol);
+  for (const docSnap of giftsSnap.docs) {
+    await updateDoc(doc(db, 'gifts', docSnap.id), {
+      takenQuotas: 0,
+      pendingQuotas: 0
+    });
+  }
+}
+
+export async function clearAllConfirmations(): Promise<void> {
+  const confCol = collection(db, 'confirmations');
+  const confSnap = await getDocs(confCol);
+  for (const docSnap of confSnap.docs) {
+    await deleteDoc(doc(db, 'confirmations', docSnap.id));
+  }
+}
+
